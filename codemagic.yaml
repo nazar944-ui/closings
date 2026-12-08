@@ -1,0 +1,25 @@
+workflows:
+  android-workflow:
+    name: Build Android APK
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+    scripts:
+      - name: Setup Flutter project
+        script: |
+          flutter create . --project-name closings --org com.example --platforms=android
+          sed -i 's/android:label="closings"/android:label="تقفيل المخزون"/' android/app/src/main/AndroidManifest.xml || true
+      - name: Get packages
+        script: flutter pub get
+      - name: Build release APK
+        script: flutter build apk --release
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+    publishing:
+      email:
+        recipients:
+          - nazzal@example.com
+        notify:
+          success: true
+          failure: true

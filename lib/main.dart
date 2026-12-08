@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 void main() => runApp(const MyApp());
 
@@ -25,6 +26,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2e7d32)),
+        textTheme: GoogleFonts.tajawalTextTheme(Theme.of(context).textTheme),
       ),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -189,7 +191,7 @@ class _ClosingScreenState extends State<ClosingScreen> {
       final id = item['id']!;
       for (final sec in ['opening', 'purchase', 'closing', 'actual']) {
         if ((_c['$sec.$id.qty']?.text ?? '').isEmpty) {
-          _show('⚠ يرجى تعبئة جميع الحقول الخضراء');
+          _show('⚠ يرجى تعبئة جميع الحقول المطلوبة');
           return;
         }
       }
@@ -200,11 +202,15 @@ class _ClosingScreenState extends State<ClosingScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('تأكيد الإقفال'),
-        content: Text('فروقات اللحوم: ${vMeat.toStringAsFixed(2)}\nفرق الدجاج: ${vChick.toStringAsFixed(2)}\n\nهل تريد إقفال اليوم؟ لن يمكن التعديل بعد ذلك.'),
+        title: const Text('تأكيد الإقفال', style: TextStyle(fontWeight: FontWeight.bold)),
+        content: Text('فروقات اللحوم: ${vMeat.toStringAsFixed(2)}\nفرق الدجاج: ${vChick.toStringAsFixed(2)}\n\nهل تريد إقفال اليوم؟'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إقفال')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2e7d32)),
+            onPressed: () => Navigator.pop(ctx, true), 
+            child: const Text('إقفال', style: TextStyle(color: Colors.white))
+          ),
         ],
       ),
     );
@@ -215,7 +221,33 @@ class _ClosingScreenState extends State<ClosingScreen> {
     await prefs.setString('closed_$k', jsonEncode(data));
     await prefs.remove('draft_$k');
     setState(() => _locked = true);
-    _show('✓ تم إقفال اليوم');
+    _show('✓ تم إقفال اليوم بنجاح');
+  }
+
+  Future<void> _unlockDay() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إلغاء إقفال اليوم'),
+        content: const Text('هل أنت متأكد من رغبتك في التراجع عن الإقفال وتعديل البيانات؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('تراجع')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+            onPressed: () => Navigator.pop(ctx, true), 
+            child: const Text('نعم، تعديل', style: TextStyle(color: Colors.white))
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    
+    final prefs = await SharedPreferences.getInstance();
+    final k = _dateKey(_date);
+    await prefs.remove('closed_$k'); 
+    await _saveDraft(); 
+    setState(() => _locked = false);
+    _show('🔓 تم فتح اليوم للتعديل');
   }
 
   void _show(String m) {
@@ -224,10 +256,70 @@ class _ClosingScreenState extends State<ClosingScreen> {
     );
   }
 
+  void _showHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final keys = prefs.getKeys();
+    final dates = <String>{};
+    for (final k in keys) {
+      if (k.startsWith('closed_') || k.startsWith('draft_')) {
+        final parts = k.split('_');
+        if (parts.length > 1) dates.add(parts[1]);
+      }
+    }
+    final sortedDates = dates.toList()..sort((a, b) => b.compareTo(a));
+
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) {
+        return Container(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('📅 سجل التقفيلات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              if (sortedDates.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(20.0),
+                  child: Text('لا توجد تقفيلات سابقة.'),
+                )
+              else
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: sortedDates.length,
+                    itemBuilder: (context, index) {
+                      final dStr = sortedDates[index];
+                      final dateObj = DateTime.parse(dStr);
+                      final isClosed = prefs.containsKey('closed_$dStr');
+                      return Card(
+                        child: ListTile(
+                          title: Text(_formatArabicDate(dateObj), style: const TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: Text(isClosed ? 'مقفل 🔒' : 'مسودة 📝'),
+                          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            setState(() => _date = dateObj);
+                            _loadDay(dateObj);
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _exportPdf() async {
     try {
-      final reg  = await PdfGoogleFonts.cairoRegular();
-      final bold = await PdfGoogleFonts.cairoBold();
+      final reg  = await PdfGoogleFonts.tajawalRegular();
+      final bold = await PdfGoogleFonts.tajawalBold();
       final doc  = pw.Document();
       
       final List<pw.Widget> pdfContent = [];
@@ -336,12 +428,20 @@ class _ClosingScreenState extends State<ClosingScreen> {
         (_computed['variance.chicken'] ?? 0) < -0.01;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFeef0f2),
+      backgroundColor: const Color(0xFFF4F6F8),
       appBar: AppBar(
         backgroundColor: const Color(0xFF2e7d32),
         foregroundColor: Colors.white,
+        elevation: 0,
         title: const Text('فرع الحرازات', style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.history),
+            tooltip: 'سجل الأيام',
+            onPressed: _showHistory,
+          ),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -367,27 +467,32 @@ class _ClosingScreenState extends State<ClosingScreen> {
   Widget _headerBar() {
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+      margin: const EdgeInsets.only(bottom: 8),
       child: Column(
         children: [
-          const Text('تقفيل مبيعات لحم الحاشي', style: TextStyle(fontSize: 13, color: Colors.black54)),
-          const SizedBox(height: 8),
+          const Text('تقفيل مبيعات لحم الحاشي', style: TextStyle(fontSize: 14, color: Colors.black54, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
           InkWell(
             onTap: _locked ? null : _pickDate,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(30),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(color: const Color(0xFFf1f8e9), borderRadius: BorderRadius.circular(20)),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F5E9), 
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: const Color(0xFF81C784), width: 1)
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.calendar_today, size: 16, color: Color(0xFF2e7d32)),
+                  const Icon(Icons.calendar_month, size: 20, color: Color(0xFF2e7d32)),
                   const SizedBox(width: 8),
                   Text(_formatArabicDate(_date),
-                      style: const TextStyle(color: Color(0xFF2e7d32), fontWeight: FontWeight.bold, fontSize: 13)),
+                      style: const TextStyle(color: Color(0xFF2e7d32), fontWeight: FontWeight.bold, fontSize: 15)),
                   if (!_locked) ...const [
                     SizedBox(width: 6),
-                    Icon(Icons.arrow_drop_down, size: 18, color: Color(0xFF2e7d32)),
+                    Icon(Icons.edit, size: 16, color: Color(0xFF2e7d32)),
                   ],
                 ],
               ),
@@ -406,22 +511,26 @@ class _ClosingScreenState extends State<ClosingScreen> {
       if (v < -0.01) shortages.add('${it['name']}: نقص ${v.abs().toStringAsFixed(2)} ${it['unit']}');
     }
     return Container(
-      margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: const Color(0xFFc62828), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFEBEE), 
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.red.shade300)
+      ),
       child: Row(
         children: [
-          const Text('⚠️', style: TextStyle(fontSize: 22)),
-          const SizedBox(width: 10),
+          const Text('⚠️', style: TextStyle(fontSize: 24)),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('تحذير: يوجد نقص في المخزون',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                    style: TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.bold, fontSize: 14)),
                 const SizedBox(height: 4),
                 Text(shortages.join(' • '),
-                    style: const TextStyle(color: Colors.white, fontSize: 12)),
+                    style: const TextStyle(color: Color(0xFFC62828), fontSize: 13)),
               ],
             ),
           ),
@@ -432,33 +541,45 @@ class _ClosingScreenState extends State<ClosingScreen> {
 
   Widget _lockedBanner() {
     return Container(
-      margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: const Color(0xFF37474f), borderRadius: BorderRadius.circular(10)),
-      child: const Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(color: const Color(0xFF455A64), borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Icon(Icons.lock, color: Colors.white, size: 16),
-          SizedBox(width: 8),
-          Text('تم إقفال اليوم — للعرض فقط (يمكن تصدير PDF)',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+          const Row(
+            children: [
+              Icon(Icons.lock, color: Colors.white, size: 18),
+              SizedBox(width: 8),
+              Text('تم إقفال اليوم — للعرض فقط',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+            ],
+          ),
+          TextButton.icon(
+            onPressed: _unlockDay,
+            icon: const Icon(Icons.lock_open, color: Colors.orange, size: 18),
+            label: const Text('تعديل', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+          )
         ],
       ),
     );
   }
 
   Widget _tableHeader() {
-    const st = TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11);
+    const st = TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12);
     return Container(
-      color: const Color(0xFF2e7d32),
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      decoration: const BoxDecoration(
+        color: Color(0xFF2e7d32),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
       child: const Row(
         children: [
-          Expanded(flex: 3, child: Text('البيان', style: st)),
+          Expanded(flex: 4, child: Text('البيان', style: st)),
           SizedBox(width: 40, child: Text('الوحدة', style: st, textAlign: TextAlign.center)),
           SizedBox(width: 60, child: Text('العدد', style: st, textAlign: TextAlign.center)),
           SizedBox(width: 50, child: Text('المعدل', style: st, textAlign: TextAlign.center)),
-          SizedBox(width: 66, child: Text('الكمية', style: st, textAlign: TextAlign.center)),
+          SizedBox(width: 70, child: Text('الكمية', style: st, textAlign: TextAlign.center)),
         ],
       ),
     );
@@ -468,52 +589,55 @@ class _ClosingScreenState extends State<ClosingScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
         decoration: BoxDecoration(
-          color: computed ? const Color(0xFFf5f5f5) : const Color(0xFFe8f5e9),
-          border: Border(bottom: BorderSide(color: computed ? Colors.grey.shade300 : const Color(0xFFc8e6c9))),
+          color: computed ? const Color(0xFFECEFF1) : const Color(0xFFF1F8E9),
+          border: Border(bottom: BorderSide(color: computed ? Colors.grey.shade300 : const Color(0xFFC8E6C9))),
         ),
         child: Text(title,
             textAlign: TextAlign.right,
             style: TextStyle(
-                color: computed ? Colors.black87 : const Color(0xFF1b5e20),
+                color: computed ? Colors.black87 : const Color(0xFF1B5E20),
                 fontWeight: FontWeight.bold,
-                fontSize: 12)),
+                fontSize: 13)),
       );
 
   Widget _inputRow(String label, String unit, String sectionKey, String itemId) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+    return Container(
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF0F0F0)))),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Row(children: [
-        Expanded(flex: 3, child: Text(label, style: const TextStyle(fontSize: 13))),
-        SizedBox(width: 40, child: Text(unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.black54))),
+        Expanded(flex: 4, child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+        SizedBox(width: 40, child: Text(unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.black54))),
         SizedBox(width: 60, child: _numField('$sectionKey.$itemId.qty')),
         SizedBox(width: 50, child: _numField('$sectionKey.$itemId.rate', def: '1')),
-        SizedBox(width: 66, child: _computedCell('$sectionKey.$itemId')),
+        SizedBox(width: 70, child: _computedCell('$sectionKey.$itemId')),
       ]),
     );
   }
 
-  Widget _computedRow(String label, String unit, String computedKey) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+  Widget _computedRow(String label, String unit, String computedKey, {bool isVariance = false}) {
+    return Container(
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF0F0F0)))),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Row(children: [
-        Expanded(flex: 3, child: Text(label, style: const TextStyle(fontSize: 13))),
-        SizedBox(width: 40, child: Text(unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.black54))),
+        Expanded(flex: 4, child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+        SizedBox(width: 40, child: Text(unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.black54))),
         const SizedBox(width: 60, child: Text('—', textAlign: TextAlign.center, style: TextStyle(color: Colors.black26))),
         const SizedBox(width: 50, child: Text('—', textAlign: TextAlign.center, style: TextStyle(color: Colors.black26))),
-        SizedBox(width: 66, child: _computedCell(computedKey, variance: true)),
+        SizedBox(width: 70, child: _computedCell(computedKey, variance: isVariance)),
       ]),
     );
   }
 
   Widget _workersRow() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+    return Container(
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF0F0F0)))),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Row(children: [
-        const Expanded(flex: 3, child: Text('دجاج عمال', style: TextStyle(fontSize: 13))),
-        const SizedBox(width: 40, child: Text('حبة', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black54))),
+        const Expanded(flex: 4, child: Text('دجاج عمال', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+        const SizedBox(width: 40, child: Text('حبة', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54))),
         SizedBox(width: 60, child: _numField('actual.workers.qty')),
         SizedBox(width: 50, child: _numField('actual.workers.rate', def: '1')),
-        SizedBox(width: 66, child: _computedCell('workers.chicken')),
+        SizedBox(width: 70, child: _computedCell('workers.chicken')),
       ]),
     );
   }
@@ -529,103 +653,130 @@ class _ClosingScreenState extends State<ClosingScreen> {
       ],
       textAlign: TextAlign.center,
       onChanged: _onChanged,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1b5e20)),
+      style: TextStyle(
+        fontSize: 15, 
+        fontWeight: FontWeight.bold, 
+        color: _locked ? Colors.grey.shade600 : const Color(0xFF1B5E20)
+      ),
       decoration: InputDecoration(
         isDense: true,
         hintText: '0',
         hintStyle: TextStyle(color: Colors.green.shade300),
-        contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
         filled: true,
-        fillColor: _locked ? Colors.grey.shade100 : const Color(0xFFe8f5e9),
+        fillColor: _locked ? Colors.grey.shade100 : const Color(0xFFF1F8E9),
         enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: Color(0xFF2e7d32), width: 1.4)),
+            borderRadius: BorderRadius.circular(6),
+            borderSide: const BorderSide(color: Color(0xFF81C784), width: 1.2)),
         focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: Color(0xFF1b5e20), width: 2)),
+            borderRadius: BorderRadius.circular(6),
+            borderSide: const BorderSide(color: Color(0xFF2E7D32), width: 2)),
         disabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: BorderSide(color: Colors.grey.shade400)),
+            borderRadius: BorderRadius.circular(6),
+            borderSide: BorderSide(color: Colors.grey.shade300)),
       ),
     );
   }
 
   Widget _computedCell(String key, {bool variance = false}) {
     final v = _computed[key] ?? 0;
-    Color bg = const Color(0xFFf5f5f5);
+    Color bg = const Color(0xFFF5F5F5);
     Color fg = const Color(0xFF555555);
+    Color border = Colors.grey.shade300;
     String txt = v.toStringAsFixed(2);
 
     if (variance) {
       if (v < -0.01) {
         bg = const Color(0xFFFFEBEE);
         fg = const Color(0xFFC62828);
+        border = const Color(0xFFEF9A9A);
         txt = '⚠ ${v.abs().toStringAsFixed(2)}';
       } else if (v.abs() < 0.01) {
-        bg = const Color(0xFFE8F5E9);
-        fg = const Color(0xFF2E7D32);
+        bg = const Color(0xFFF5F5F5); 
+        fg = const Color(0xFF555555);
       } else {
         bg = const Color(0xFFFFF8E1);
         fg = const Color(0xFFE65100);
+        border = const Color(0xFFFFE082);
         txt = '+${v.toStringAsFixed(2)}';
       }
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
       decoration: BoxDecoration(
         color: bg,
-        border: Border.all(color: fg.withOpacity(0.3), width: 1.2),
-        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: border, width: 1.2),
+        borderRadius: BorderRadius.circular(6),
       ),
       alignment: Alignment.center,
       child: Text(txt,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: fg)),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: fg)),
     );
   }
 
   Widget _table1() {
     return Container(
-      color: Colors.white,
-      child: Column(children: [
-        _tableHeader(),
-        _section('متبقي امس'),
-        for (final it in _items) _inputRow('متبقي ${it['name']}', it['unit']!, 'opening', it['id']!),
-        _section('مشتريات اليوم'),
-        for (final it in _items) _inputRow(it['name']!, it['unit']!, 'purchase', it['id']!),
-        _section('المتبقي اخر اليوم'),
-        for (final it in _items) _inputRow('متبقي ${it['name']}', it['unit']!, 'closing', it['id']!),
-        _section('المباع حسب الجرد', computed: true),
-        for (final it in _items) _computedRow(it['name']!, it['unit']!, 'byCount.${it['id']}'),
-      ]),
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Column(children: [
+          _tableHeader(),
+          _section('متبقي امس'),
+          for (final it in _items) _inputRow('متبقي ${it['name']}', it['unit']!, 'opening', it['id']!),
+          _section('مشتريات اليوم'),
+          for (final it in _items) _inputRow(it['name']!, it['unit']!, 'purchase', it['id']!),
+          _section('المتبقي اخر اليوم'),
+          for (final it in _items) _inputRow('متبقي ${it['name']}', it['unit']!, 'closing', it['id']!),
+          _section('المباع حسب الجرد', computed: true),
+          for (final it in _items) _computedRow(it['name']!, it['unit']!, 'byCount.${it['id']}'),
+        ]),
+      ),
     );
   }
 
   Widget _table2() {
     return Container(
-      color: Colors.white,
-      child: Column(children: [
-        _tableHeader(),
-        _section('المباع الفعلي'),
-        for (final it in _items) _inputRow(it['name']!, it['unit']!, 'actual', it['id']!),
-        _workersRow(),
-        _section('فروقات', computed: true),
-        for (final it in _items) _computedRow('فروقات ${it['name']}', it['unit']!, 'variance.${it['id']}'),
-      ]),
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Column(children: [
+          _tableHeader(),
+          _section('المباع الفعلي'),
+          for (final it in _items) _inputRow(it['name']!, it['unit']!, 'actual', it['id']!),
+          _workersRow(),
+          _section('فروقات', computed: true),
+          for (final it in _items) _computedRow('فروقات ${it['name']}', it['unit']!, 'variance.${it['id']}', isVariance: true),
+        ]),
+      ),
     );
   }
 
   Widget _notesCard() {
     return Container(
-      color: Colors.white,
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))],
+      ),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('ملاحظات عامة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black54)),
-          const SizedBox(height: 8),
+          const Text('ملاحظات عامة', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black87)),
+          const SizedBox(height: 10),
           TextField(
             controller: _notes,
             enabled: !_locked,
@@ -634,13 +785,13 @@ class _ClosingScreenState extends State<ClosingScreen> {
             style: const TextStyle(fontSize: 14),
             decoration: InputDecoration(
               hintText: 'أي ملاحظات على تقفيل اليوم...',
-              contentPadding: const EdgeInsets.all(10),
+              contentPadding: const EdgeInsets.all(12),
               filled: true,
-              fillColor: _locked ? Colors.grey.shade100 : const Color(0xFFe8f5e9),
+              fillColor: _locked ? Colors.grey.shade100 : const Color(0xFFF9F9F9),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0xFF2e7d32))),
+                  borderSide: BorderSide(color: Colors.grey.shade300)),
             ),
           ),
         ],
@@ -654,35 +805,50 @@ class _ClosingScreenState extends State<ClosingScreen> {
     final byCountMeat = (_computed['byCount.hashi'] ?? 0) + (_computed['byCount.sawakni'] ?? 0);
     final actualMeat = (_computed['actual.hashi'] ?? 0) + (_computed['actual.sawakni'] ?? 0);
 
-    Widget row(String label, String value) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        Text(value, style: const TextStyle(color: Color(0xFFa5d6a7), fontWeight: FontWeight.bold, fontSize: 13)),
-      ]),
-    );
+    Widget row(String label, double val) {
+      Color valColor = Colors.white;
+      String valTxt = val.toStringAsFixed(2);
+      if (val < -0.01) {
+        valColor = Colors.red.shade300;
+        valTxt = '⚠ $valTxt';
+      }
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween, 
+          children: [
+            Text(label, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+            Text(valTxt, style: TextStyle(color: valColor, fontWeight: FontWeight.bold, fontSize: 14)),
+          ]
+        ),
+      );
+    }
 
     return Container(
       margin: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: const Color(0xFF263238), borderRadius: BorderRadius.circular(12)),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF263238), 
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 4))],
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('ملخص اليوم', style: TextStyle(color: Colors.white54, fontWeight: FontWeight.bold, fontSize: 12)),
-        const SizedBox(height: 8),
-        row('إجمالي المباع حسب الجرد (لحوم)', byCountMeat.toStringAsFixed(2)),
-        row('إجمالي المباع الفعلي (لحوم)',   actualMeat.toStringAsFixed(2)),
-        row('فروقات اللحوم',                  vMeat.toStringAsFixed(2)),
-        row('فرق الدجاج',                     vChick.toStringAsFixed(2)),
+        const Text('ملخص اليوم', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+        const Divider(color: Colors.white24),
+        row('إجمالي المباع حسب الجرد (لحوم)', byCountMeat),
+        row('إجمالي المباع الفعلي (لحوم)',   actualMeat),
+        row('فروقات اللحوم',                  vMeat),
+        row('فرق الدجاج',                     vChick),
       ]),
     );
   }
 
   Widget _bottomBar() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: const BoxDecoration(
         color: Colors.white,
-        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, -2))],
+        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, -4))],
       ),
       child: SafeArea(
         top: false,
@@ -690,41 +856,41 @@ class _ClosingScreenState extends State<ClosingScreen> {
           Expanded(
             child: ElevatedButton.icon(
               onPressed: _locked ? null : _saveDraft,
-              icon: const Icon(Icons.save, size: 18),
-              label: const Text('حفظ', style: TextStyle(fontSize: 13)),
+              icon: const Icon(Icons.save, size: 20),
+              label: const Text('حفظ', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF757575),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Expanded(
             child: ElevatedButton.icon(
               onPressed: _exportPdf,
-              icon: const Icon(Icons.picture_as_pdf, size: 18),
-              label: const Text('PDF', style: TextStyle(fontSize: 13)),
+              icon: const Icon(Icons.picture_as_pdf, size: 20),
+              label: const Text('PDF', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1976d2),
+                backgroundColor: const Color(0xFF1976D2),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Expanded(
             child: ElevatedButton.icon(
               onPressed: _locked ? null : _closeDay,
-              icon: const Icon(Icons.lock, size: 18),
-              label: const Text('إقفال', style: TextStyle(fontSize: 13)),
+              icon: const Icon(Icons.lock, size: 20),
+              label: const Text('إقفال', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2e7d32),
+                backgroundColor: const Color(0xFF2E7D32),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
           ),

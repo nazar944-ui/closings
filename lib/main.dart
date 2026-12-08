@@ -21,11 +21,14 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'تقفيل المخزون',
+      title: 'تقفيل وجرد المخزون اليومي',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2e7d32)),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF1565C0), // أزرق مريح
+          primary: const Color(0xFF1565C0),
+        ),
         textTheme: GoogleFonts.tajawalTextTheme(Theme.of(context).textTheme),
       ),
       localizationsDelegates: const [
@@ -207,7 +210,7 @@ class _ClosingScreenState extends State<ClosingScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2e7d32)),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1565C0)),
             onPressed: () => Navigator.pop(ctx, true), 
             child: const Text('إقفال', style: TextStyle(color: Colors.white))
           ),
@@ -295,6 +298,9 @@ class _ClosingScreenState extends State<ClosingScreen> {
                       final dateObj = DateTime.parse(dStr);
                       final isClosed = prefs.containsKey('closed_$dStr');
                       return Card(
+                        elevation: 0,
+                        color: const Color(0xFFF0F7FF),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: Color(0xFFBBDEFB))),
                         child: ListTile(
                           title: Text(_formatArabicDate(dateObj), style: const TextStyle(fontWeight: FontWeight.bold)),
                           subtitle: Text(isClosed ? 'مقفل 🔒' : 'مسودة 📝'),
@@ -318,8 +324,9 @@ class _ClosingScreenState extends State<ClosingScreen> {
 
   Future<void> _exportPdf() async {
     try {
-      final reg  = await PdfGoogleFonts.tajawalRegular();
-      final bold = await PdfGoogleFonts.tajawalBold();
+      // استخدام خط Noto Naskh المضمون للـ PDF لتجنب المربعات
+      final reg  = await PdfGoogleFonts.notoNaskhArabicRegular();
+      final bold = await PdfGoogleFonts.notoNaskhArabicBold();
       final doc  = pw.Document();
       
       final List<pw.Widget> pdfContent = [];
@@ -334,21 +341,21 @@ class _ClosingScreenState extends State<ClosingScreen> {
         }
         return pw.Container(
           decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400, width: 0.5), color: bg),
-          padding: const pw.EdgeInsets.all(4),
+          padding: const pw.EdgeInsets.all(6),
           child: pw.Row(children: [
-            pw.Expanded(flex: 3, child: pw.Text(label, style: pw.TextStyle(font: reg, fontSize: 9))),
-            pw.Expanded(flex: 1, child: pw.Text(unit, style: pw.TextStyle(font: reg, fontSize: 9), textAlign: pw.TextAlign.center)),
-            pw.Expanded(flex: 1, child: pw.Text(qty, style: pw.TextStyle(font: reg, fontSize: 9), textAlign: pw.TextAlign.center)),
-            pw.Expanded(flex: 1, child: pw.Text(rate, style: pw.TextStyle(font: reg, fontSize: 9), textAlign: pw.TextAlign.center)),
-            pw.Expanded(flex: 2, child: pw.Text(total, style: pw.TextStyle(font: bold, fontSize: 9), textAlign: pw.TextAlign.center)),
+            pw.Expanded(flex: 3, child: pw.Text(label, style: pw.TextStyle(font: reg, fontSize: 10))),
+            pw.Expanded(flex: 1, child: pw.Text(unit, style: pw.TextStyle(font: reg, fontSize: 10), textAlign: pw.TextAlign.center)),
+            pw.Expanded(flex: 1, child: pw.Text(qty, style: pw.TextStyle(font: reg, fontSize: 10), textAlign: pw.TextAlign.center)),
+            pw.Expanded(flex: 1, child: pw.Text(rate, style: pw.TextStyle(font: reg, fontSize: 10), textAlign: pw.TextAlign.center)),
+            pw.Expanded(flex: 2, child: pw.Text(total, style: pw.TextStyle(font: bold, fontSize: 10), textAlign: pw.TextAlign.center)),
           ]),
         );
       }
 
       pw.Widget buildSection(String title) => pw.Container(
         color: PdfColors.green100,
-        padding: const pw.EdgeInsets.all(4),
-        child: pw.Text(title, style: pw.TextStyle(font: bold, fontSize: 10, color: PdfColors.green900)),
+        padding: const pw.EdgeInsets.all(6),
+        child: pw.Text(title, style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.green900)),
       );
 
       pdfContent.add(buildSection('متبقي امس'));
@@ -395,7 +402,7 @@ class _ClosingScreenState extends State<ClosingScreen> {
         build: (_) => [
           pw.Center(child: pw.Text('فرع الحرازات', style: pw.TextStyle(font: bold, fontSize: 20, color: PdfColors.green900))),
           pw.SizedBox(height: 4),
-          pw.Center(child: pw.Text('تقفيل مبيعات لحم الحاشي', style: pw.TextStyle(font: reg, fontSize: 12))),
+          pw.Center(child: pw.Text('تقفيل وجرد المخزون اليومي', style: pw.TextStyle(font: reg, fontSize: 12))),
           pw.SizedBox(height: 4),
           pw.Center(child: pw.Text('التاريخ: ${_formatArabicDate(_date)}', style: pw.TextStyle(font: reg, fontSize: 11))),
           pw.SizedBox(height: 12),
@@ -428,12 +435,12 @@ class _ClosingScreenState extends State<ClosingScreen> {
         (_computed['variance.chicken'] ?? 0) < -0.01;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F8),
+      backgroundColor: const Color(0xFFE8F0F8), // خلفية زرقاء مريحة
       appBar: AppBar(
-        backgroundColor: const Color(0xFF2e7d32),
+        backgroundColor: const Color(0xFF2E7D32),
         foregroundColor: Colors.white,
         elevation: 0,
-        title: const Text('فرع الحرازات', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('تقفيل وجرد المخزون اليومي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         centerTitle: true,
         actions: [
           IconButton(
@@ -446,16 +453,17 @@ class _ClosingScreenState extends State<ClosingScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 90),
+              padding: const EdgeInsets.only(bottom: 100),
               child: Column(
                 children: [
                   _headerBar(),
-                  if (hasShortage) _shortageBanner(),
                   if (_locked) _lockedBanner(),
                   _table1(),
                   const SizedBox(height: 12),
                   _table2(),
                   _notesCard(),
+                  // التحذير انتقل إلى الأسفل قبل الملخص
+                  if (hasShortage) _shortageBanner(),
                   _summaryCard(),
                 ],
               ),
@@ -471,7 +479,7 @@ class _ClosingScreenState extends State<ClosingScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       child: Column(
         children: [
-          const Text('تقفيل مبيعات لحم الحاشي', style: TextStyle(fontSize: 14, color: Colors.black54, fontWeight: FontWeight.bold)),
+          const Text('فرع الحرازات', style: TextStyle(fontSize: 16, color: Colors.black87, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           InkWell(
             onTap: _locked ? null : _pickDate,
@@ -479,20 +487,20 @@ class _ClosingScreenState extends State<ClosingScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFFE8F5E9), 
+                color: const Color(0xFFE3F2FD), 
                 borderRadius: BorderRadius.circular(30),
-                border: Border.all(color: const Color(0xFF81C784), width: 1)
+                border: Border.all(color: const Color(0xFF90CAF9), width: 1)
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.calendar_month, size: 20, color: Color(0xFF2e7d32)),
+                  const Icon(Icons.calendar_month, size: 20, color: Color(0xFF1565C0)),
                   const SizedBox(width: 8),
                   Text(_formatArabicDate(_date),
-                      style: const TextStyle(color: Color(0xFF2e7d32), fontWeight: FontWeight.bold, fontSize: 15)),
+                      style: const TextStyle(color: Color(0xFF1565C0), fontWeight: FontWeight.bold, fontSize: 14)),
                   if (!_locked) ...const [
                     SizedBox(width: 6),
-                    Icon(Icons.edit, size: 16, color: Color(0xFF2e7d32)),
+                    Icon(Icons.edit, size: 16, color: Color(0xFF1565C0)),
                   ],
                 ],
               ),
@@ -511,7 +519,7 @@ class _ClosingScreenState extends State<ClosingScreen> {
       if (v < -0.01) shortages.add('${it['name']}: نقص ${v.abs().toStringAsFixed(2)} ${it['unit']}');
     }
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFFFFEBEE), 
@@ -566,20 +574,20 @@ class _ClosingScreenState extends State<ClosingScreen> {
   }
 
   Widget _tableHeader() {
-    const st = TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12);
+    const st = TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11);
     return Container(
       decoration: const BoxDecoration(
         color: Color(0xFF2e7d32),
         borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
       ),
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
       child: const Row(
         children: [
           Expanded(flex: 4, child: Text('البيان', style: st)),
-          SizedBox(width: 40, child: Text('الوحدة', style: st, textAlign: TextAlign.center)),
-          SizedBox(width: 60, child: Text('العدد', style: st, textAlign: TextAlign.center)),
-          SizedBox(width: 50, child: Text('المعدل', style: st, textAlign: TextAlign.center)),
-          SizedBox(width: 70, child: Text('الكمية', style: st, textAlign: TextAlign.center)),
+          Expanded(flex: 1, child: Text('الوحدة', style: st, textAlign: TextAlign.center)),
+          Expanded(flex: 2, child: Text('العدد', style: st, textAlign: TextAlign.center)),
+          Expanded(flex: 1, child: Text('المعدل', style: st, textAlign: TextAlign.center)),
+          Expanded(flex: 2, child: Text('الكمية', style: st, textAlign: TextAlign.center)),
         ],
       ),
     );
@@ -589,7 +597,7 @@ class _ClosingScreenState extends State<ClosingScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
         decoration: BoxDecoration(
-          color: computed ? const Color(0xFFECEFF1) : const Color(0xFFF1F8E9),
+          color: computed ? const Color(0xFFF5F5F5) : const Color(0xFFE8F5E9),
           border: Border(bottom: BorderSide(color: computed ? Colors.grey.shade300 : const Color(0xFFC8E6C9))),
         ),
         child: Text(title,
@@ -603,13 +611,13 @@ class _ClosingScreenState extends State<ClosingScreen> {
   Widget _inputRow(String label, String unit, String sectionKey, String itemId) {
     return Container(
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF0F0F0)))),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Row(children: [
-        Expanded(flex: 4, child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-        SizedBox(width: 40, child: Text(unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.black54))),
-        SizedBox(width: 60, child: _numField('$sectionKey.$itemId.qty')),
-        SizedBox(width: 50, child: _numField('$sectionKey.$itemId.rate', def: '1')),
-        SizedBox(width: 70, child: _computedCell('$sectionKey.$itemId')),
+        Expanded(flex: 4, child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+        Expanded(flex: 1, child: Text(unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.black54))),
+        Expanded(flex: 2, child: _numField('$sectionKey.$itemId.qty')),
+        Expanded(flex: 1, child: _numField('$sectionKey.$itemId.rate', def: '1')),
+        Expanded(flex: 2, child: _computedCell('$sectionKey.$itemId')),
       ]),
     );
   }
@@ -617,13 +625,13 @@ class _ClosingScreenState extends State<ClosingScreen> {
   Widget _computedRow(String label, String unit, String computedKey, {bool isVariance = false}) {
     return Container(
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF0F0F0)))),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Row(children: [
-        Expanded(flex: 4, child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-        SizedBox(width: 40, child: Text(unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.black54))),
-        const SizedBox(width: 60, child: Text('—', textAlign: TextAlign.center, style: TextStyle(color: Colors.black26))),
-        const SizedBox(width: 50, child: Text('—', textAlign: TextAlign.center, style: TextStyle(color: Colors.black26))),
-        SizedBox(width: 70, child: _computedCell(computedKey, variance: isVariance)),
+        Expanded(flex: 4, child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+        Expanded(flex: 1, child: Text(unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.black54))),
+        const Expanded(flex: 2, child: Text('—', textAlign: TextAlign.center, style: TextStyle(color: Colors.black26))),
+        const Expanded(flex: 1, child: Text('—', textAlign: TextAlign.center, style: TextStyle(color: Colors.black26))),
+        Expanded(flex: 2, child: _computedCell(computedKey, variance: isVariance)),
       ]),
     );
   }
@@ -631,49 +639,52 @@ class _ClosingScreenState extends State<ClosingScreen> {
   Widget _workersRow() {
     return Container(
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF0F0F0)))),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Row(children: [
-        const Expanded(flex: 4, child: Text('دجاج عمال', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-        const SizedBox(width: 40, child: Text('حبة', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54))),
-        SizedBox(width: 60, child: _numField('actual.workers.qty')),
-        SizedBox(width: 50, child: _numField('actual.workers.rate', def: '1')),
-        SizedBox(width: 70, child: _computedCell('workers.chicken')),
+        const Expanded(flex: 4, child: Text('دجاج عمال', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+        const Expanded(flex: 1, child: Text('حبة', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black54))),
+        Expanded(flex: 2, child: _numField('actual.workers.qty')),
+        Expanded(flex: 1, child: _numField('actual.workers.rate', def: '1')),
+        Expanded(flex: 2, child: _computedCell('workers.chicken')),
       ]),
     );
   }
 
   Widget _numField(String key, {String def = ''}) {
-    return TextField(
-      controller: _ctrl(key, def: def),
-      enabled: !_locked,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [
-        TextInputFormatter.withFunction((oldV, newV) =>
-            RegExp(r'^\d*\.?\d*$').hasMatch(newV.text) ? newV : oldV),
-      ],
-      textAlign: TextAlign.center,
-      onChanged: _onChanged,
-      style: TextStyle(
-        fontSize: 15, 
-        fontWeight: FontWeight.bold, 
-        color: _locked ? Colors.grey.shade600 : const Color(0xFF1B5E20)
-      ),
-      decoration: InputDecoration(
-        isDense: true,
-        hintText: '0',
-        hintStyle: TextStyle(color: Colors.green.shade300),
-        contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        filled: true,
-        fillColor: _locked ? Colors.grey.shade100 : const Color(0xFFF1F8E9),
-        enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: const BorderSide(color: Color(0xFF81C784), width: 1.2)),
-        focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: const BorderSide(color: Color(0xFF2E7D32), width: 2)),
-        disabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: BorderSide(color: Colors.grey.shade300)),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: TextField(
+        controller: _ctrl(key, def: def),
+        enabled: !_locked,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [
+          TextInputFormatter.withFunction((oldV, newV) =>
+              RegExp(r'^\d*\.?\d*$').hasMatch(newV.text) ? newV : oldV),
+        ],
+        textAlign: TextAlign.center,
+        onChanged: _onChanged,
+        style: TextStyle(
+          fontSize: 14, 
+          fontWeight: FontWeight.bold, 
+          color: _locked ? Colors.grey.shade600 : const Color(0xFF1B5E20)
+        ),
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: '0',
+          hintStyle: TextStyle(color: Colors.green.shade300),
+          contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+          filled: true,
+          fillColor: _locked ? Colors.grey.shade100 : const Color(0xFFF1F8E9),
+          enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(6),
+              borderSide: const BorderSide(color: Color(0xFF81C784), width: 1.2)),
+          focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(6),
+              borderSide: const BorderSide(color: Color(0xFF2E7D32), width: 2)),
+          disabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(6),
+              borderSide: BorderSide(color: Colors.grey.shade300)),
+        ),
       ),
     );
   }
@@ -692,7 +703,7 @@ class _ClosingScreenState extends State<ClosingScreen> {
         border = const Color(0xFFEF9A9A);
         txt = '⚠ ${v.abs().toStringAsFixed(2)}';
       } else if (v.abs() < 0.01) {
-        bg = const Color(0xFFF5F5F5); 
+        bg = const Color(0xFFF5F5F5); // مطابق يظهر باللون العادي
         fg = const Color(0xFF555555);
       } else {
         bg = const Color(0xFFFFF8E1);
@@ -703,7 +714,8 @@ class _ClosingScreenState extends State<ClosingScreen> {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 2),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
       decoration: BoxDecoration(
         color: bg,
         border: Border.all(color: border, width: 1.2),
@@ -856,8 +868,8 @@ class _ClosingScreenState extends State<ClosingScreen> {
           Expanded(
             child: ElevatedButton.icon(
               onPressed: _locked ? null : _saveDraft,
-              icon: const Icon(Icons.save, size: 20),
-              label: const Text('حفظ', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+              icon: const Icon(Icons.save, size: 18),
+              label: const Text('حفظ', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF757575),
                 foregroundColor: Colors.white,
@@ -870,8 +882,8 @@ class _ClosingScreenState extends State<ClosingScreen> {
           Expanded(
             child: ElevatedButton.icon(
               onPressed: _exportPdf,
-              icon: const Icon(Icons.picture_as_pdf, size: 20),
-              label: const Text('PDF', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+              icon: const Icon(Icons.picture_as_pdf, size: 18),
+              label: const Text('PDF', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF1976D2),
                 foregroundColor: Colors.white,
@@ -884,8 +896,8 @@ class _ClosingScreenState extends State<ClosingScreen> {
           Expanded(
             child: ElevatedButton.icon(
               onPressed: _locked ? null : _closeDay,
-              icon: const Icon(Icons.lock, size: 20),
-              label: const Text('إقفال', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+              icon: const Icon(Icons.lock, size: 18),
+              label: const Text('إقفال', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF2E7D32),
                 foregroundColor: Colors.white,

@@ -324,9 +324,9 @@ class _ClosingScreenState extends State<ClosingScreen> {
 
   Future<void> _exportPdf() async {
     try {
-      // استخدام خط Noto Naskh المضمون للـ PDF لتجنب المربعات
-      final reg  = await PdfGoogleFonts.notoNaskhArabicRegular();
-      final bold = await PdfGoogleFonts.notoNaskhArabicBold();
+      // استخدام خط Amiri لضمان ظهور النص العربي في الـ PDF بدون مشاكل
+      final reg  = await PdfGoogleFonts.amiriRegular();
+      final bold = await PdfGoogleFonts.amiriBold();
       final doc  = pw.Document();
       
       final List<pw.Widget> pdfContent = [];
@@ -435,7 +435,7 @@ class _ClosingScreenState extends State<ClosingScreen> {
         (_computed['variance.chicken'] ?? 0) < -0.01;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFE8F0F8), // خلفية زرقاء مريحة
+      backgroundColor: const Color(0xFFE3F2FD), // خلفية زرقاء مريحة للعين
       appBar: AppBar(
         backgroundColor: const Color(0xFF2E7D32),
         foregroundColor: Colors.white,
@@ -462,7 +462,6 @@ class _ClosingScreenState extends State<ClosingScreen> {
                   const SizedBox(height: 12),
                   _table2(),
                   _notesCard(),
-                  // التحذير انتقل إلى الأسفل قبل الملخص
                   if (hasShortage) _shortageBanner(),
                   _summaryCard(),
                 ],
@@ -581,10 +580,10 @@ class _ClosingScreenState extends State<ClosingScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
       ),
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-      child: const Row(
-        children: [
+      child: Row(
+        children: const [
           Expanded(flex: 4, child: Text('البيان', style: st)),
-          Expanded(flex: 1, child: Text('الوحدة', style: st, textAlign: TextAlign.center)),
+          SizedBox(width: 40, child: Text('الوحدة', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
           Expanded(flex: 2, child: Text('العدد', style: st, textAlign: TextAlign.center)),
           Expanded(flex: 1, child: Text('المعدل', style: st, textAlign: TextAlign.center)),
           Expanded(flex: 2, child: Text('الكمية', style: st, textAlign: TextAlign.center)),
@@ -614,7 +613,7 @@ class _ClosingScreenState extends State<ClosingScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Row(children: [
         Expanded(flex: 4, child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-        Expanded(flex: 1, child: Text(unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.black54))),
+        SizedBox(width: 40, child: Text(unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.black54))),
         Expanded(flex: 2, child: _numField('$sectionKey.$itemId.qty')),
         Expanded(flex: 1, child: _numField('$sectionKey.$itemId.rate', def: '1')),
         Expanded(flex: 2, child: _computedCell('$sectionKey.$itemId')),
@@ -628,7 +627,7 @@ class _ClosingScreenState extends State<ClosingScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Row(children: [
         Expanded(flex: 4, child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-        Expanded(flex: 1, child: Text(unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.black54))),
+        SizedBox(width: 40, child: Text(unit, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.black54))),
         const Expanded(flex: 2, child: Text('—', textAlign: TextAlign.center, style: TextStyle(color: Colors.black26))),
         const Expanded(flex: 1, child: Text('—', textAlign: TextAlign.center, style: TextStyle(color: Colors.black26))),
         Expanded(flex: 2, child: _computedCell(computedKey, variance: isVariance)),
@@ -642,7 +641,7 @@ class _ClosingScreenState extends State<ClosingScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Row(children: [
         const Expanded(flex: 4, child: Text('دجاج عمال', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-        const Expanded(flex: 1, child: Text('حبة', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black54))),
+        const SizedBox(width: 40, child: Text('حبة', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black54))),
         Expanded(flex: 2, child: _numField('actual.workers.qty')),
         Expanded(flex: 1, child: _numField('actual.workers.rate', def: '1')),
         Expanded(flex: 2, child: _computedCell('workers.chicken')),
@@ -811,11 +810,15 @@ class _ClosingScreenState extends State<ClosingScreen> {
     );
   }
 
+  // تم فصل الحاشي عن السواكني في الملخص
   Widget _summaryCard() {
-    final vMeat = (_computed['variance.hashi'] ?? 0) + (_computed['variance.sawakni'] ?? 0);
-    final vChick = _computed['variance.chicken'] ?? 0;
-    final byCountMeat = (_computed['byCount.hashi'] ?? 0) + (_computed['byCount.sawakni'] ?? 0);
-    final actualMeat = (_computed['actual.hashi'] ?? 0) + (_computed['actual.sawakni'] ?? 0);
+    final hByCount = _computed['byCount.hashi'] ?? 0;
+    final sByCount = _computed['byCount.sawakni'] ?? 0;
+    final cByCount = _computed['byCount.chicken'] ?? 0;
+
+    final hVar = _computed['variance.hashi'] ?? 0;
+    final sVar = _computed['variance.sawakni'] ?? 0;
+    final cVar = _computed['variance.chicken'] ?? 0;
 
     Widget row(String label, double val) {
       Color valColor = Colors.white;
@@ -847,10 +850,15 @@ class _ClosingScreenState extends State<ClosingScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('ملخص اليوم', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
         const Divider(color: Colors.white24),
-        row('إجمالي المباع حسب الجرد (لحوم)', byCountMeat),
-        row('إجمالي المباع الفعلي (لحوم)',   actualMeat),
-        row('فروقات اللحوم',                  vMeat),
-        row('فرق الدجاج',                     vChick),
+        const Text('المباع حسب الجرد:', style: TextStyle(color: Colors.blueGrey, fontSize: 12)),
+        row('لحم حاشي', hByCount),
+        row('لحم سواكني', sByCount),
+        row('دجاج', cByCount),
+        const Divider(color: Colors.white24),
+        const Text('الفروقات:', style: TextStyle(color: Colors.blueGrey, fontSize: 12)),
+        row('فرق لحم حاشي', hVar),
+        row('فرق لحم سواكني', sVar),
+        row('فرق الدجاج', cVar),
       ]),
     );
   }

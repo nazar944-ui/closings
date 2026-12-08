@@ -19,7 +19,7 @@ workflows:
     publishing:
       email:
         recipients:
-          - nazzal@example.com
+          - nazar944@gmail.com
         notify:
           success: true
           failure: true
